@@ -64,6 +64,27 @@ const academicSchema = new mongoose.Schema({
   residentialProgram: Boolean
 }, { _id: false });
 
+// An owner of the institute. The first one is the primary owner; the rest
+// are co-owners / partners. `ownerName` on the institute is the plain-text
+// primary owner taken from step 1 of the registration.
+const additionalOwnerSchema = new mongoose.Schema({
+  name: String,
+  designation: String,
+  phone: String
+}, { _id: false });
+
+// A branch of the institute. Only the details that differ from the main
+// institute are stored here - the name, description, type, owner and
+// images are shared by every branch.
+const branchSchema = new mongoose.Schema({
+  branchName: String,
+  address: String,
+  city: String,
+  area: String,
+  contactPhone: String,
+  contactEmail: String
+}, { _id: false });
+
 const instituteSchema = new mongoose.Schema({
   name: { type: String, required: true },
   logo: {
@@ -86,6 +107,36 @@ const instituteSchema = new mongoose.Schema({
   totalBranches: Number,
   about: String,
   avgFacultyExperience: Number,
+
+  // Institute type(s). An institute can be more than one thing at once
+  // (e.g. "Coaching Institute" and "Training Center"), so this is a
+  // list of free-form strings. `category` below is the separate
+  // primary-category field used for browsing.
+  instituteTypes: { type: [String], default: [] },
+
+  // Owner of the institute, plus any co-owners / partners.
+  ownerName: String,
+  additionalOwners: { type: [additionalOwnerSchema], default: [] },
+
+  // Branches of the institute. Only branch-specific details live here.
+  branches: { type: [branchSchema], default: [] },
+
+  // Safety & security measures the institute has in place. Free-form
+  // strings so the list can grow without a schema change.
+  safetySecurity: { type: [String], default: [] },
+
+  // Learning-experience features the owner ticked. Free-form keys so the
+  // owner can add custom options to any group; `customLearningFeatures`
+  // holds the labels for the ones they added themselves.
+  learningExperience: { type: mongoose.Schema.Types.Mixed, default: {} },
+  customLearningFeatures: {
+    type: [{
+      group: String,
+      key: String,
+      label: String
+    }],
+    default: []
+  },
 
   location: locationSchema,
   facilities: facilitySchema,

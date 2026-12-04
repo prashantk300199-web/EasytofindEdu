@@ -1,6 +1,40 @@
 import InstituteDraft from '../models/InstituteDraft.js';
 import { uploadOnCloudinary } from '../config/cloudinary.js';
 
+/**
+ * Merges a saved learning-experience block with the incoming one.
+ *
+ * A custom feature's flag is stored flat under its own key, alongside the
+ * predefined ones. When the owner removes a custom option, its flag has to
+ * go too - otherwise the draft keeps a stale flag for a feature that no
+ * longer exists.
+ *
+ * The saved draft holds a Mongoose subdocument, and spreading one
+ * directly yields its internals rather than the feature flags, so both
+ * sides are normalised to plain objects first.
+ *
+ * @param {object} previous - The learning-experience block already saved.
+ * @param {object} incoming - The block the client just sent.
+ * @returns {object} The merged block.
+ */
+export const mergeLearningExperience = (previous, incoming) => {
+  const toPlain = (value) =>
+    (value && typeof value.toObject === 'function' ? value.toObject() : value) || {};
+
+  const prev = toPlain(previous);
+  const next = toPlain(incoming);
+
+  const previousCustom = Array.isArray(prev.customFeatures) ? prev.customFeatures : [];
+  const nextCustom = Array.isArray(next.customFeatures) ? next.customFeatures : [];
+  const removedKeys = previousCustom
+    .map((f) => f && f.key)
+    .filter((key) => key && !nextCustom.some((f) => f && f.key === key));
+
+  const merged = { ...prev, ...next };
+  removedKeys.forEach((key) => delete merged[key]);
+  return merged;
+};
+
 // Get draft for logged-in owner (any status — owner must be able to
 // re-open and edit a submitted/changes_requested application).
 export const getDraft = async (req, res) => {
@@ -70,7 +104,12 @@ export const saveDraft = async (req, res) => {
     if (step3LocationContact) draft.step3LocationContact = { ...draft.step3LocationContact, ...step3LocationContact };
     if (step4Courses) draft.step4Courses = { ...draft.step4Courses, ...step4Courses };
     if (step5Batches) draft.step5Batches = { ...draft.step5Batches, ...step5Batches };
-    if (step6LearningExperience) draft.step6LearningExperience = { ...draft.step6LearningExperience, ...step6LearningExperience };
+    if (step6LearningExperience) {
+      draft.step6LearningExperience = mergeLearningExperience(
+        draft.step6LearningExperience,
+        step6LearningExperience
+      );
+    }
     if (step7Facilities) draft.step7Facilities = { ...draft.step7Facilities, ...step7Facilities };
     if (step8Faculty) draft.step8Faculty = { ...draft.step8Faculty, ...step8Faculty };
     if (step9Fees) draft.step9Fees = { ...draft.step9Fees, ...step9Fees };

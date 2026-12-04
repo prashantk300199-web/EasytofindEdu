@@ -68,9 +68,55 @@ export function buildInstituteUpdateFromDraft(draft) {
   // skipped it don't fail the upsert when runValidators is on.
   const establishedYear = s1.establishedYear || new Date().getFullYear();
   $set.establishedYear = establishedYear;
-  if (s1.totalBranches != null && s1.totalBranches !== '') $set.totalBranches = s1.totalBranches;
   if (s1.websiteUrl) $set.websiteUrl = s1.websiteUrl;
   else if (s13.website) $set.websiteUrl = s13.website;
+
+  // Institute type(s) — the owner can pick more than one, and can add a
+  // free-form type. Older drafts stored a single string; normalize it to
+  // an array either way.
+  const instituteTypes = (Array.isArray(s1.instituteType)
+    ? s1.instituteType
+    : typeof s1.instituteType === 'string' && s1.instituteType.trim()
+      ? s1.instituteType.split(',').map((t) => t.trim())
+      : []
+  )
+    .filter((t) => typeof t === 'string' && t.trim())
+    .map((t) => t.trim());
+  if (instituteTypes.length) $set.instituteTypes = instituteTypes;
+
+  // Owner + co-owners.
+  if (s1.ownerName) $set.ownerName = s1.ownerName;
+  if (Array.isArray(s1.additionalOwners)) {
+    const owners = s1.additionalOwners
+      .filter((o) => o && (o.name || o.designation || o.phone))
+      .map((o) => ({
+        name: o.name || '',
+        designation: o.designation || '',
+        phone: o.phone || ''
+      }));
+    if (owners.length) $set.additionalOwners = owners;
+  }
+
+  // Branches — only branch-specific details; everything else is shared.
+  if (Array.isArray(s1.branches)) {
+    const branches = s1.branches
+      .filter((b) => b && b.branchName)
+      .map((b) => ({
+        branchName: b.branchName,
+        address: b.address || '',
+        city: b.city || '',
+        area: b.area || '',
+        contactPhone: b.contactPhone || '',
+        contactEmail: b.contactEmail || ''
+      }));
+    if (branches.length) $set.branches = branches;
+  }
+  // The branch count follows the branches actually added.
+  const branchCount = Array.isArray(s1.branches)
+    ? s1.branches.filter((b) => b && b.branchName).length
+    : 0;
+  if (branchCount > 0) $set.totalBranches = branchCount;
+  else if (s1.totalBranches != null && s1.totalBranches !== '') $set.totalBranches = s1.totalBranches;
 
   // Images: draft stores Cloudinary URLs as plain strings; schema wants { url }
   if (s1.logoFile) $set.logo = { url: s1.logoFile };
@@ -139,6 +185,10 @@ export function buildInstituteUpdateFromDraft(draft) {
   ];
   if (facilityList.length) $set.facilityList = facilityList;
 
+  // Safety & security measures the institute has in place.
+  const safetySecurity = (s7.safetySecurity || []).filter(Boolean);
+  if (safetySecurity.length) $set.safetySecurity = safetySecurity;
+
   // Academic info — always build the full object so we never $set both
   // `academicInfo` (replace) and `academicInfo.field` (update) together,
   // which MongoDB rejects as a path conflict.
@@ -156,6 +206,34 @@ export function buildInstituteUpdateFromDraft(draft) {
   // otherwise MongoDB would $set academicInfo: {} and still allow
   // the dot-notation siblings to be set cleanly.
   if (Object.keys(academic).length) $set.academicInfo = academic;
+
+  // Learning experience — the predefined feature flags the owner ticked,
+  // plus any custom options they added to a group.
+  //
+  // `s6` may be a Mongoose subdocument, and enumerating one directly
+  // yields its internals rather than the data, so normalise it to a plain
+  // object first.
+  const s6Flags = (s6 && typeof s6.toObject === 'function' ? s6.toObject() : s6) || {};
+  const learningExperience = {};
+  for (const [key, value] of Object.entries(s6Flags)) {
+    // `customFeatures` is a list of definitions, not a flag.
+    if (key === 'customFeatures' || Array.isArray(value)) continue;
+    if (value === true) learningExperience[key] = true;
+  }
+  const customFeatures = Array.isArray(s6Flags.customFeatures) ? s6Flags.customFeatures : [];
+  for (const custom of customFeatures) {
+    if (!custom || !custom.key) continue;
+    if (s6Flags[custom.key] === true) learningExperience[custom.key] = true;
+  }
+  if (Object.keys(learningExperience).length) $set.learningExperience = learningExperience;
+  // Keep the custom option definitions so the public page can label them.
+  if (customFeatures.length) {
+    $set.customLearningFeatures = customFeatures.map((c) => ({
+      group: c.group || '',
+      key: c.key,
+      label: c.label || ''
+    }));
+  }
 
   // Transparency
   const tr = {};

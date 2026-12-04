@@ -106,6 +106,41 @@ const resultSchema = new mongoose.Schema({
   supportingDocPreview: String
 }, { _id: false });
 
+// Step 6: Learning Experience.
+//
+// `strict: false` matters here: the owner can add a custom option to any
+// group, and the flag for it is stored flat under its own key. With the
+// default strict mode Mongoose silently drops those unknown keys, so a
+// ticked custom option would never reach the transform.
+const learningExperienceSchema = new mongoose.Schema({
+  liveClasses: Boolean,
+  recordedClasses: Boolean,
+  practicalTraining: Boolean,
+  liveProjects: Boolean,
+  assignments: Boolean,
+  tests: Boolean,
+  mockTests: Boolean,
+  doubtSessions: Boolean,
+  personalMentorship: Boolean,
+  oneToOneClasses: Boolean,
+  studyMaterial: Boolean,
+  workshops: Boolean,
+  events: Boolean,
+  competitions: Boolean,
+  performanceOpportunities: Boolean,
+  communityAccess: Boolean,
+  learningPlatform: Boolean,
+  mobileApp: Boolean,
+  webPortal: Boolean,
+  onlineTests: Boolean,
+  whatsappSupport: Boolean,
+  technicalSupport: Boolean,
+  // Custom options the owner added to a learning-experience group.
+  // Each entry is { group, key, label }; the flag for it is stored
+  // flat on step6LearningExperience under the same `key`.
+  customFeatures: [mongoose.Schema.Types.Mixed]
+}, { _id: false, strict: false });
+
 const instituteDraftSchema = new mongoose.Schema({
   owner: {
     type: mongoose.Schema.Types.ObjectId,
@@ -143,6 +178,9 @@ const instituteDraftSchema = new mongoose.Schema({
   // Step 1: Institute Information
   step1InstituteInfo: {
     instituteName: String,
+    // Multiple institute types. Older drafts stored a single string;
+    // an array path still reads that value back as a one-element array.
+    instituteType: [String],
     establishedYear: Number,
     registrationNumber: String,
     logoFile: String,
@@ -150,6 +188,11 @@ const instituteDraftSchema = new mongoose.Schema({
     coverImageFile: String,
     coverImagePreview: String,
     about: String,
+    // Owner of the institute, plus optional co-owners / partners.
+    ownerName: String,
+    additionalOwners: [mongoose.Schema.Types.Mixed],
+    // Branches. Only the details that differ from the main institute.
+    branches: [mongoose.Schema.Types.Mixed],
     totalBranches: Number,
     totalStudents: Number,
     websiteUrl: String,
@@ -197,34 +240,13 @@ const instituteDraftSchema = new mongoose.Schema({
   },
 
   // Step 6: Learning Experience
-  step6LearningExperience: {
-    liveClasses: Boolean,
-    recordedClasses: Boolean,
-    practicalTraining: Boolean,
-    liveProjects: Boolean,
-    assignments: Boolean,
-    tests: Boolean,
-    mockTests: Boolean,
-    doubtSessions: Boolean,
-    personalMentorship: Boolean,
-    oneToOneClasses: Boolean,
-    studyMaterial: Boolean,
-    workshops: Boolean,
-    events: Boolean,
-    competitions: Boolean,
-    performanceOpportunities: Boolean,
-    communityAccess: Boolean,
-    learningPlatform: Boolean,
-    mobileApp: Boolean,
-    webPortal: Boolean,
-    onlineTests: Boolean,
-    whatsappSupport: Boolean,
-    technicalSupport: Boolean
-  },
+  step6LearningExperience: learningExperienceSchema,
 
   // Step 7: Facilities
   step7Facilities: {
     facilities: [String],
+    // Safety & security measures the institute has in place.
+    safetySecurity: [String],
     otherFacilities: String
   },
 
