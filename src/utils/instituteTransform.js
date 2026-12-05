@@ -135,7 +135,7 @@ export function buildInstituteUpdateFromDraft(draft) {
   // public detail page and downstream search/filter. Backward-compatible:
   // if the old structure stored courses as plain objects without a
   // category, this simply emits an empty array.
-  if (Array.isArray(s4.courses) && s4.courses.length) {
+  if (Array.isArray(s4.courses)) {
     $set.courseCategories = s4.courses
       .map((c) => (c && typeof c.category === 'string' ? c.category.trim() : ''))
       .filter(Boolean);
@@ -258,12 +258,17 @@ export function buildInstituteUpdateFromDraft(draft) {
   // breakdown (registration / admission / course / monthly / total /
   // GST). Always emit an array (even if empty) to keep the field shape
   // stable for downstream consumers.
-  if (Array.isArray(s4.courses) && s4.courses.length) {
+  if (Array.isArray(s4.courses)) {
     $set.courseFees = s4.courses.map((c) => {
       const f = (c && c.fees) || {};
       return {
         courseId: c && (c.id || c._id) ? String(c.id || c._id) : undefined,
         courseName: c && (c.name || c.courseName) ? String(c.name || c.courseName) : undefined,
+        category: c?.category,
+        duration: c?.duration,
+        mode: c?.mode,
+        eligibility: c?.eligibility,
+        description: c?.description,
         registrationFee: f.registrationFee || '',
         admissionFee: f.admissionFee || '',
         courseFee: f.courseFee || '',
@@ -311,7 +316,7 @@ export function buildInstituteUpdateFromDraft(draft) {
   const $unset = {
     description: '',
     contact: '',
-    'location.pincode': '',
+    ...($set.location ? {} : { 'location.pincode': '' }),
   };
 
   return { $set, $unset };

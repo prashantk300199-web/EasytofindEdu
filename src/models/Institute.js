@@ -175,6 +175,11 @@ const instituteSchema = new mongoose.Schema({
   courseFees: [{
     courseId: String,
     courseName: String,
+    category: String,
+    duration: String,
+    mode: String,
+    eligibility: String,
+    description: String,
     registrationFee: { type: String, default: '' },
     admissionFee: { type: String, default: '' },
     courseFee: { type: String, default: '' },

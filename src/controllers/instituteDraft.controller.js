@@ -1,3 +1,5 @@
+import Institute from '../models/Institute.js';
+import { buildInstituteUpdateFromDraft } from '../utils/instituteTransform.js';
 import InstituteDraft from '../models/InstituteDraft.js';
 import { uploadOnCloudinary } from '../config/cloudinary.js';
 
@@ -217,8 +219,7 @@ export const submitDraft = async (req, res) => {
   try {
     const ownerId = req.owner._id;
 
-    // Find the owner's most recent draft. Owner can re-submit as long as
-    // the application isn't already verified, rejected, or suspended.
+    // Find the owner's most recent draft for submission or publication.
     const draft = await InstituteDraft.findOne({ owner: ownerId }).sort({ lastSavedAt: -1 });
 
     if (!draft) {
@@ -228,9 +229,34 @@ export const submitDraft = async (req, res) => {
       });
     }
 
-    // Block re-submit if already approved, rejected, or suspended.
+    if (draft.verificationStatus === 'verified') {
+      const update = buildInstituteUpdateFromDraft(draft);
+      // Publishing owner edits must not change the listing's moderation state.
+      delete update.$set.isActive;
+      delete update.$set.isApproved;
+      delete update.$set.directorName;
+
+      const listing = await Institute.findOneAndUpdate(
+        { createdBy: ownerId, isActive: true, isApproved: true },
+        update,
+        { runValidators: true }
+      );
+      if (!listing) {
+        return res.status(409).json({
+          success: false,
+          message: 'There is no active verified listing to update. Please contact support.'
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Institute changes published successfully.',
+        data: draft
+      });
+    }
+
+    // Rejected and suspended applications cannot be resubmitted.
     if (
-      draft.verificationStatus === 'verified' ||
       draft.verificationStatus === 'rejected' ||
       draft.verificationStatus === 'suspended'
     ) {
