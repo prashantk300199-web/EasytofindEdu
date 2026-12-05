@@ -30,10 +30,11 @@ export const getAllCourses = async (req, res) => {
     if (degreeType) query.degreeType = degreeType;
     
     // Search filter (Case-insensitive search on courseName or specialization)
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const pattern = search.trim().replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { courseName: { $regex: search, $options: "i" } },
-        { specialization: { $regex: search, $options: "i" } }
+        { courseName: { $regex: pattern, $options: "i" } },
+        { specialization: { $regex: pattern, $options: "i" } }
       ];
     }
 
@@ -43,7 +44,7 @@ export const getAllCourses = async (req, res) => {
     const courses = await CollegeCourse.find(query)
       .skip(skip)
       .limit(parseInt(limit))
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 });
 
     const totalCourses = await CollegeCourse.countDocuments(query);
 

@@ -84,12 +84,16 @@ export const getAllBlogs = async (req, res) => {
     if (search) query.$text = { $search: search };
     
     // ✅ NEW: Agar status bheja gaya hai (jaise 'Published'), toh filter apply hoga
-    if (status) query.status = status; 
+    if (req.admin) {
+      if (status) query.status = status;
+    } else {
+      query.status = 'Published';
+    }
 
     const skip = (page - 1) * limit;
 
     const blogs = await Blog.find(query)
-      .sort({ publishedAt: -1 })
+      .sort({ publishedAt: -1, _id: -1 })
       .skip(skip)
       .limit(parseInt(limit))
       .select('-content');
