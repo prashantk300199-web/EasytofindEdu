@@ -12,6 +12,6 @@ const starterDescriptions = new Map([
 ]);
 
 export function getStandardDescription(course) {
-  const name = course?.courseName?.toLowerCase().replace(/[^a-z]/g, '');
+  const name = course?.courseName?.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, '');
   return course?.standardDescription?.trim() || starterDescriptions.get(name) || '';
 }
