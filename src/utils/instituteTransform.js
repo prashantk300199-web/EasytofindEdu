@@ -153,6 +153,14 @@ export function buildInstituteUpdateFromDraft(draft) {
     $set.avgFacultyExperience = Math.round(years.reduce((a, b) => a + b, 0) / years.length);
   }
 
+  $set.offerContact = {
+    phone: s3.phone || '', alternatePhone: s3.alternatePhone || '',
+    email: s3.email || '', whatsapp: s3.whatsapp || '',
+  };
+  $set.offerBatches = (draft.step5Batches?.batches || []).map(({ batchName, startDate, status }) => ({
+    batchName, startDate, status,
+  }));
+
   // Location — only cityName/areaName/subareaName; no fuzzy ObjectId resolution.
   const loc = {};
   if (s3.state) loc.state = s3.state;

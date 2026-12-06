@@ -1198,7 +1198,7 @@ export const getPublicInstitutesService = async (filters = {}, page = 1, limit =
   const query = { ...baseQuery, ...filterQuery };
 
   const institutes = await paginate(
-    Institute.find(query).sort(sortBy).populate(['location.city', 'location.area', 'location.subarea', 'courses']),
+    Institute.find(query).sort(sortBy).populate(['location.city', 'location.area', 'location.subarea', { path: 'courses', select: 'name description mode image' }]),
     page, limit
   );
   const total = await Institute.countDocuments(query);
@@ -1213,7 +1213,7 @@ export const getPublicInstitutesService = async (filters = {}, page = 1, limit =
  */
 export const getPublicInstituteByIdService = async (id) => {
   const institute = await Institute.findOne({ _id: id, isApproved: true, isActive: true })
-    .populate(['location.city', 'location.area', 'location.subarea', 'courses', 'createdBy']);
+    .populate(['location.city', 'location.area', 'location.subarea', { path: 'courses', select: 'name description mode image' }]);
   if (!institute) throw new ApiError(404, 'Institute not found or not available');
   return institute;
 };

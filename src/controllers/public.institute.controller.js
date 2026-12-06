@@ -1,3 +1,4 @@
+import { hideInstituteOfferDetails } from '../utils/instituteOffer.js';
 import * as svc from '../services/institute.service.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import ApiError from '../utils/ApiError.js';
@@ -20,6 +21,7 @@ export const getPublicInstitutes = async (req, res) => {
   try {
     const { page = 1, limit = 10, sortBy = '-createdAt', ...filters } = req.query;
     const result = await svc.getPublicInstitutesService(filters, page, limit, sortBy);
+    result.data = result.data.map(hideInstituteOfferDetails);
     return ok(res, 'Institutes fetched successfully', result);
   } catch (e) { return fail(res, e); }
 };
@@ -27,7 +29,7 @@ export const getPublicInstitutes = async (req, res) => {
 export const getPublicInstituteById = async (req, res) => {
   try {
     const institute = await svc.getPublicInstituteByIdService(req.params.id);
-    return ok(res, 'Institute fetched successfully', institute);
+    return ok(res, 'Institute fetched successfully', hideInstituteOfferDetails(institute));
   } catch (e) { return fail(res, e); }
 };
 
@@ -38,15 +40,18 @@ export const getPublicBatchesByInstitute = async (req, res) => {
   try {
     const { page = 1, limit = 10 } = req.query;
     const result = await svc.getPublicBatchesByInstituteService(req.params.id, page, limit);
+    result.data = result.data.map(batch => {
+      const record = batch.toObject?.() ?? { ...batch };
+      delete record.startDate;
+      return record;
+    });
     return ok(res, 'Batches fetched successfully', result);
   } catch (e) { return fail(res, e); }
 };
 
 export const getPublicFeeStructuresByInstitute = async (req, res) => {
   try {
-    const { page = 1, limit = 10 } = req.query;
-    const result = await svc.getPublicFeeStructuresByInstituteService(req.params.id, page, limit);
-    return ok(res, 'Fee structures fetched successfully', result);
+    throw new ApiError(403, 'Enroll in the institute offer to view fees.');
   } catch (e) { return fail(res, e); }
 };
 

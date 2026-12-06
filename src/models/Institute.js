@@ -104,6 +104,16 @@ const instituteSchema = new mongoose.Schema({
   establishedYear: { type: Number, required: true },
   directorName: String,
   websiteUrl: String,
+  offerContact: {
+    phone: String,
+    alternatePhone: String,
+    email: String,
+    whatsapp: String,
+  },
+  offerBatches: {
+    type: [{ batchName: String, startDate: String, status: String }],
+    default: undefined,
+  },
   totalBranches: Number,
   about: String,
   avgFacultyExperience: Number,

@@ -1,3 +1,4 @@
+import { hideInstituteOfferDetails } from '../utils/instituteOffer.js';
 import mongoose from "mongoose";
 import Hostel from "../models/Hostel.js";
 import Institute from "../models/Institute.js";
@@ -119,7 +120,7 @@ export const getCompareInstitutes = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please provide between 2 and 4 valid institute IDs.");
   }
 
-  const institutes = await Institute.find({ _id: { $in: idArray } }).lean();
+  const institutes = await Institute.find({ _id: { $in: idArray }, isApproved: true, isActive: true }).lean();
 
   if (institutes.length === 0) {
     throw new ApiError(404, "No valid institutes found for the given IDs.");
@@ -127,7 +128,7 @@ export const getCompareInstitutes = asyncHandler(async (req, res) => {
 
   const enrichedInstitutes = institutes.map(inst => {
     return {
-      ...inst,
+      ...hideInstituteOfferDetails(inst),
       comparisonMetrics: inst.comparisonMetrics || {
         academicScore: 8 + Math.random(),
         facultyScore: 9,
