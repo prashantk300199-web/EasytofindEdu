@@ -14,6 +14,8 @@ const schema = new mongoose.Schema({
   email: { type: String, required: true },
   phone: { type: String, required: true },
   alternatePhone: String,
+  offerEnrolled: Boolean,
+  detailsRequestedAt: Date,
   hostelInterest: { type: Boolean, default: false },
   cashback: { institute: claim, hostel: claim },
   consentAt: { type: Date, required: true },

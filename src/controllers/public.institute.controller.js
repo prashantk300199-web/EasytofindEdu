@@ -51,7 +51,7 @@ export const getPublicBatchesByInstitute = async (req, res) => {
 
 export const getPublicFeeStructuresByInstitute = async (req, res) => {
   try {
-    throw new ApiError(403, 'Enroll in the institute offer to view fees.');
+    throw new ApiError(403, 'Request institute details to view fees.');
   } catch (e) { return fail(res, e); }
 };
 

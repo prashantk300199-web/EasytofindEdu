@@ -9,7 +9,7 @@ import asyncHandler from '../utils/asyncHandler.js';
 import ApiError from '../utils/ApiError.js';
 import { normalizeOfferPhone } from '../utils/instituteOffer.js';
 
-export const startInstituteOffer = asyncHandler(async (req, res) => {
+const saveInstituteLead = enrolled => asyncHandler(async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) throw new ApiError(404, 'Institute not found.');
   const { phone, alternatePhone, consent, hostelInterest } = req.body;
@@ -24,23 +24,35 @@ export const startInstituteOffer = asyncHandler(async (req, res) => {
   const key = { institute: id, student: req.student._id };
   const fields = {
     name: req.student.name, email: req.student.email, phone: primary,
-    alternatePhone: alternate || '', consentAt: new Date(), hostelInterest: hostelInterest === true,
+    alternatePhone: alternate || '', consentAt: new Date(),
+    ...(enrolled
+      ? { offerEnrolled: true, hostelInterest: hostelInterest === true }
+      : { detailsRequestedAt: new Date() }),
   };
+  const update = enrolled ? { $set: fields } : { $set: fields, $setOnInsert: { offerEnrolled: false } };
   try {
-    await InstituteOfferEnrollment.updateOne(key, { $set: fields }, { upsert: true, runValidators: true });
+    await InstituteOfferEnrollment.updateOne(key, update, { upsert: true, runValidators: true });
   } catch (error) {
     if (error.code !== 11000) throw error;
     await InstituteOfferEnrollment.updateOne(key, { $set: fields }, { runValidators: true });
   }
-  res.set('Cache-Control', 'private, no-store').status(201).json({ data: { enrolled: true } });
+  res.set('Cache-Control', 'private, no-store').status(201).json({ data: { submitted: true, enrolled } });
 });
+
+export const startInstituteOffer = saveInstituteLead(true);
+export const requestInstituteDetails = saveInstituteLead(false);
 
 export const getInstituteOffer = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Institute not found.');
   const lead = await InstituteOfferEnrollment.findOne({ institute: req.params.id, student: req.student._id })
-    .select('cashback hostelInterest').lean();
+    .select('cashback hostelInterest offerEnrolled detailsRequestedAt').lean();
   if (!lead) return res.json({ data: { enrolled: false } });
+  const enrolled = lead.offerEnrolled !== false;
+  // Legacy enrollments already included an institute-details request.
+  if (lead.offerEnrolled === true && !lead.detailsRequestedAt) {
+    return res.json({ data: { enrolled, cashback: cashbackSummary(lead) } });
+  }
 
   const institute = await Institute.findOne({ _id: req.params.id, isApproved: true, isActive: true }).lean();
   if (!institute) throw new ApiError(404, 'Institute not found.');
@@ -55,8 +67,8 @@ export const getInstituteOffer = asyncHandler(async (req, res) => {
     .filter(batch => !['Closed', 'Full'].includes(batch.status))
     .map(({ batchName, startDate }) => ({ batchName, startDate }));
   return res.json({ data: {
-    enrolled: true,
-    cashback: cashbackSummary(lead),
+    enrolled,
+    ...(enrolled && { cashback: cashbackSummary(lead) }),
     details: {
       websiteUrl: institute.websiteUrl,
       transparency: institute.transparency,
@@ -76,15 +88,15 @@ export const getInstituteOffer = asyncHandler(async (req, res) => {
 export const listInstituteOfferLeads = asyncHandler(async (req, res) => {
   const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
   const [leads, total] = await Promise.all([
-    InstituteOfferEnrollment.find().select('name email phone alternatePhone hostelInterest institute createdAt consentAt cashback')
+    InstituteOfferEnrollment.find().select('name email phone alternatePhone hostelInterest institute createdAt consentAt cashback offerEnrolled detailsRequestedAt')
       .populate('institute', 'name').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(25).lean(),
     InstituteOfferEnrollment.countDocuments(),
   ]);
-  res.set('Cache-Control', 'no-store').json({ data: leads.map(lead => ({ ...lead, cashback: cashbackSummary(lead) })), total });
+  res.set('Cache-Control', 'no-store').json({ data: leads.map(lead => ({ ...lead, ...(lead.offerEnrolled !== false && { cashback: cashbackSummary(lead) }) })), total });
 });
 
 export const listStudentCashback = asyncHandler(async (req, res) => {
-  const filter = { student: req.student._id };
+  const filter = { student: req.student._id, offerEnrolled: { $ne: false } };
   const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
   const [leads, total] = await Promise.all([
     InstituteOfferEnrollment.find(filter).select('institute cashback hostelInterest createdAt')
@@ -112,7 +124,7 @@ export const updateCashback = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(leadId) || !Object.hasOwn(cashbackLimits, kind) || !cashbackStatuses.includes(status)) {
     throw new ApiError(400, 'Select a valid cashback type and status.');
   }
-  const lead = await InstituteOfferEnrollment.findById(leadId).select('cashback hostelInterest').lean();
+  const lead = await InstituteOfferEnrollment.findOne({ _id: leadId, offerEnrolled: { $ne: false } }).select('cashback hostelInterest').lean();
   if (!lead) throw new ApiError(404, 'Enrollment not found.');
   const claim = cashbackSummary(lead)[kind];
   if (!claim) throw new ApiError(400, 'This enrollment has no hostel cashback request.');
@@ -124,7 +136,7 @@ export const updateCashback = asyncHandler(async (req, res) => {
   }
   const path = 'cashback.' + kind;
   const filter = {
-    _id: leadId, [path + '.status']: lead.cashback?.[kind]?.status ?? { $exists: false },
+    _id: leadId, offerEnrolled: { $ne: false }, [path + '.status']: lead.cashback?.[kind]?.status ?? { $exists: false },
     ...(kind === 'hostel' && !lead.cashback?.hostel ? { hostelInterest: true } : {}),
   };
   if (claim.updatedAt) filter[path + '.updatedAt'] = claim.updatedAt;

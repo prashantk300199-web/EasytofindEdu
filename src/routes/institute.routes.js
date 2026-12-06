@@ -1,5 +1,5 @@
 import { authenticateStudent } from '../middlewares/AuthenticateStudents.js';
-import { getInstituteOffer, listStudentCashback, startInstituteOffer } from '../controllers/instituteOffer.controller.js';
+import { getInstituteOffer, listStudentCashback, requestInstituteDetails, startInstituteOffer } from '../controllers/instituteOffer.controller.js';
 import express from 'express';
 import {
   getPublicInstitutes,
@@ -42,6 +42,7 @@ router.get('/:id', getPublicInstituteById);
 // ──────────────────────────────────────────────────────────
 // INSTITUTE SUB-RESOURCES  (must be after /:id)
 // ──────────────────────────────────────────────────────────
+router.post('/:id/details-request', authenticateStudent, requestInstituteDetails);
 router.post('/:id/offer', authenticateStudent, startInstituteOffer);
 router.get('/:id/offer', authenticateStudent, getInstituteOffer);
 router.get('/:id/batches', getPublicBatchesByInstitute);
