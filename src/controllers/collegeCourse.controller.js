@@ -1,3 +1,4 @@
+import { getStandardDescription } from '../utils/courseDescriptionTemplates.js';
 import CollegeCourse from "../models/collegeCourse.model.js";
 
 // @desc    Create a new master course
@@ -56,7 +57,7 @@ export const getAllCourses = async (req, res) => {
         currentPage: parseInt(page),
         totalPages: Math.ceil(totalCourses / limit),
       },
-      data: courses,
+      data: courses.map(course => ({ ...course.toObject(), standardDescription: getStandardDescription(course) })),
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -75,7 +76,7 @@ export const getCourseById = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: course,
+      data: { ...course.toObject(), standardDescription: getStandardDescription(course) },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

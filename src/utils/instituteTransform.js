@@ -268,7 +268,7 @@ export function buildInstituteUpdateFromDraft(draft) {
         duration: c?.duration,
         mode: c?.mode,
         eligibility: c?.eligibility,
-        description: c?.description,
+        description: c?.descriptionReview?.status ? c.descriptionReview.approvedDescription : c?.description,
         registrationFee: f.registrationFee || '',
         admissionFee: f.admissionFee || '',
         courseFee: f.courseFee || '',

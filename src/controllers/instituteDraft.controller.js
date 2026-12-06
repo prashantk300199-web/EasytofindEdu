@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { prepareCourseDescriptions } from '../services/courseDescription.service.js';
 import Institute from '../models/Institute.js';
 import { buildInstituteUpdateFromDraft } from '../utils/instituteTransform.js';
 import InstituteDraft from '../models/InstituteDraft.js';
@@ -104,7 +106,9 @@ export const saveDraft = async (req, res) => {
     if (step1InstituteInfo) draft.step1InstituteInfo = { ...draft.step1InstituteInfo, ...step1InstituteInfo };
     if (step2Category) draft.step2Category = { ...draft.step2Category, ...step2Category };
     if (step3LocationContact) draft.step3LocationContact = { ...draft.step3LocationContact, ...step3LocationContact };
-    if (step4Courses) draft.step4Courses = { ...draft.step4Courses, ...step4Courses };
+    if (step4Courses && Array.isArray(step4Courses.courses)) {
+      draft.step4Courses.courses = await prepareCourseDescriptions(draft, step4Courses.courses);
+    }
     if (step5Batches) draft.step5Batches = { ...draft.step5Batches, ...step5Batches };
     if (step6LearningExperience) {
       draft.step6LearningExperience = mergeLearningExperience(
@@ -135,10 +139,14 @@ export const saveDraft = async (req, res) => {
       data: {
         currentStep: draft.currentStep,
         completionPercentage: draft.completionPercentage,
-        lastSavedAt: draft.lastSavedAt
+        lastSavedAt: draft.lastSavedAt,
+        ...(step4Courses && { step4Courses: draft.step4Courses })
       }
     });
   } catch (error) {
+    if (error.name === 'VersionError') {
+      return res.status(409).json({ success: false, message: 'The registration changed during editing. Reload before saving again.' });
+    }
     console.error('Save draft error:', error);
     res.status(500).json({
       success: false,
@@ -230,17 +238,29 @@ export const submitDraft = async (req, res) => {
     }
 
     if (draft.verificationStatus === 'verified') {
-      const update = buildInstituteUpdateFromDraft(draft);
-      // Publishing owner edits must not change the listing's moderation state.
-      delete update.$set.isActive;
-      delete update.$set.isApproved;
-      delete update.$set.directorName;
+      const session = await mongoose.startSession();
+      let listing;
+      try {
+        listing = await session.withTransaction(async () => {
+          const current = await InstituteDraft.findOne({
+            _id: draft._id, owner: ownerId, verificationStatus: 'verified'
+          }).session(session);
+          if (!current) return null;
 
-      const listing = await Institute.findOneAndUpdate(
-        { createdBy: ownerId, isActive: true, isApproved: true },
-        update,
-        { runValidators: true }
-      );
+          const update = buildInstituteUpdateFromDraft(current);
+          // Preserve moderation state when publishing owner edits.
+          delete update.$set.isActive;
+          delete update.$set.isApproved;
+          delete update.$set.directorName;
+          return Institute.findOneAndUpdate(
+            { createdBy: ownerId, isActive: true, isApproved: true },
+            update,
+            { runValidators: true, session }
+          );
+        });
+      } finally {
+        await session.endSession();
+      }
       if (!listing) {
         return res.status(409).json({
           success: false,

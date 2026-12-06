@@ -8,6 +8,7 @@ const collegeCourseSchema = new mongoose.Schema(
       trim: true,
       index: true, // For faster search queries
     },
+    standardDescription: { type: String, trim: true, maxlength: 3000 },
     fullForm: {
       type: String,
       trim: true,

@@ -35,6 +35,12 @@ const courseSchema = new mongoose.Schema({
   seats: String,
   syllabus: String,
   description: String,
+  masterCourseId: String,
+  descriptionReview: {
+    status: { type: String, enum: ['pending', 'approved', 'changes_requested'] },
+    approvedDescription: String,
+    feedback: String,
+  },
   certificationAvailable: Boolean,
   certificateAuthority: String,
   trialAvailable: Boolean,
@@ -400,6 +406,7 @@ const instituteDraftSchema = new mongoose.Schema({
 
 }, {
   timestamps: true,
+  optimisticConcurrency: true,
   toJSON: { virtuals: true },
   toObject: { virtuals: true }
 });

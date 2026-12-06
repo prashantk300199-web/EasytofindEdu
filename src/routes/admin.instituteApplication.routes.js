@@ -1,3 +1,4 @@
+import { listCourseDescriptions, reviewCourseDescription } from '../controllers/admin.courseDescription.controller.js';
 import express from 'express';
 import { authenticateAdmin } from '../middlewares/auth.js';
 import {
@@ -17,6 +18,8 @@ const router = express.Router();
 router.use(authenticateAdmin);
 
 // Statistics
+router.get('/course-descriptions', listCourseDescriptions);
+router.patch('/:id/course-descriptions/:courseId', reviewCourseDescription);
 router.get('/stats', getApplicationStats);
 
 // Application management
