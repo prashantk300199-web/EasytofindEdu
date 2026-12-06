@@ -1,3 +1,4 @@
+import { cashbackLimits, cashbackStatuses, cashbackSummary } from '../utils/cashback.js';
 import mongoose from 'mongoose';
 import Institute from '../models/Institute.js';
 import InstituteDraft from '../models/InstituteDraft.js';
@@ -37,7 +38,8 @@ export const startInstituteOffer = asyncHandler(async (req, res) => {
 export const getInstituteOffer = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Institute not found.');
-  const lead = await InstituteOfferEnrollment.exists({ institute: req.params.id, student: req.student._id });
+  const lead = await InstituteOfferEnrollment.findOne({ institute: req.params.id, student: req.student._id })
+    .select('cashback hostelInterest').lean();
   if (!lead) return res.json({ data: { enrolled: false } });
 
   const institute = await Institute.findOne({ _id: req.params.id, isApproved: true, isActive: true }).lean();
@@ -54,6 +56,7 @@ export const getInstituteOffer = asyncHandler(async (req, res) => {
     .map(({ batchName, startDate }) => ({ batchName, startDate }));
   return res.json({ data: {
     enrolled: true,
+    cashback: cashbackSummary(lead),
     details: {
       websiteUrl: institute.websiteUrl,
       transparency: institute.transparency,
@@ -73,9 +76,61 @@ export const getInstituteOffer = asyncHandler(async (req, res) => {
 export const listInstituteOfferLeads = asyncHandler(async (req, res) => {
   const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
   const [leads, total] = await Promise.all([
-    InstituteOfferEnrollment.find().select('name email phone alternatePhone hostelInterest institute createdAt consentAt')
+    InstituteOfferEnrollment.find().select('name email phone alternatePhone hostelInterest institute createdAt consentAt cashback')
       .populate('institute', 'name').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(25).lean(),
     InstituteOfferEnrollment.countDocuments(),
   ]);
-  res.set('Cache-Control', 'no-store').json({ data: leads, total });
+  res.set('Cache-Control', 'no-store').json({ data: leads.map(lead => ({ ...lead, cashback: cashbackSummary(lead) })), total });
+});
+
+export const listStudentCashback = asyncHandler(async (req, res) => {
+  const filter = { student: req.student._id };
+  const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+  const [leads, total] = await Promise.all([
+    InstituteOfferEnrollment.find(filter).select('institute cashback hostelInterest createdAt')
+      .populate('institute', 'name').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(25).lean(),
+    InstituteOfferEnrollment.countDocuments(filter),
+  ]);
+  res.set('Cache-Control', 'private, no-store').json({
+    total, data: leads.map(lead => ({
+      _id: lead._id, institute: lead.institute, createdAt: lead.createdAt, cashback: cashbackSummary(lead),
+    })),
+  });
+});
+
+const transitions = {
+  received: ['under_review'],
+  under_review: ['approved', 'not_eligible'],
+  approved: ['under_review', 'paid'],
+  not_eligible: ['under_review'],
+  paid: [],
+};
+
+export const updateCashback = asyncHandler(async (req, res) => {
+  const { leadId } = req.params;
+  const { kind, status, amount } = req.body;
+  if (!mongoose.isValidObjectId(leadId) || !Object.hasOwn(cashbackLimits, kind) || !cashbackStatuses.includes(status)) {
+    throw new ApiError(400, 'Select a valid cashback type and status.');
+  }
+  const lead = await InstituteOfferEnrollment.findById(leadId).select('cashback hostelInterest').lean();
+  if (!lead) throw new ApiError(404, 'Enrollment not found.');
+  const claim = cashbackSummary(lead)[kind];
+  if (!claim) throw new ApiError(400, 'This enrollment has no hostel cashback request.');
+  if (!transitions[claim.status].includes(status)) throw new ApiError(409, 'That status change is no longer available.');
+  const approvedAmount = status === 'paid' ? claim.amount : amount;
+  if (['approved', 'paid'].includes(status)
+    && (!Number.isSafeInteger(approvedAmount) || approvedAmount < 1 || approvedAmount > cashbackLimits[kind])) {
+    throw new ApiError(400, 'Enter a valid cashback amount within the offer limit.');
+  }
+  const path = 'cashback.' + kind;
+  const filter = {
+    _id: leadId, [path + '.status']: lead.cashback?.[kind]?.status ?? { $exists: false },
+    ...(kind === 'hostel' && !lead.cashback?.hostel ? { hostelInterest: true } : {}),
+  };
+  if (claim.updatedAt) filter[path + '.updatedAt'] = claim.updatedAt;
+  const next = { status, updatedAt: new Date() };
+  if (status === 'approved' || status === 'paid') next.amount = approvedAmount;
+  const result = await InstituteOfferEnrollment.updateOne(filter, { $set: { [path]: next } }, { runValidators: true });
+  if (!result.matchedCount) throw new ApiError(409, 'This claim changed. Refresh the list and try again.');
+  res.set('Cache-Control', 'no-store').json({ data: next });
 });

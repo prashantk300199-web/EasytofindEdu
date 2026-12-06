@@ -1,5 +1,5 @@
 import { authenticateStudent } from '../middlewares/AuthenticateStudents.js';
-import { getInstituteOffer, startInstituteOffer } from '../controllers/instituteOffer.controller.js';
+import { getInstituteOffer, listStudentCashback, startInstituteOffer } from '../controllers/instituteOffer.controller.js';
 import express from 'express';
 import {
   getPublicInstitutes,
@@ -36,6 +36,7 @@ router.get('/subareas/:areaId', getSubAreasByArea);
 // GET /api/v1/institutes?city=X&area=Y&course=Z&mode=online&page=1&limit=10
 // ──────────────────────────────────────────────────────────
 router.get('/', getPublicInstitutes);
+router.get('/cashback', authenticateStudent, listStudentCashback);
 router.get('/:id', getPublicInstituteById);
 
 // ──────────────────────────────────────────────────────────

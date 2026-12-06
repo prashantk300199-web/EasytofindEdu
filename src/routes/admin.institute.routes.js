@@ -1,4 +1,4 @@
-import { listInstituteOfferLeads } from '../controllers/instituteOffer.controller.js';
+import { listInstituteOfferLeads, updateCashback } from '../controllers/instituteOffer.controller.js';
 import express from 'express';
 import { authenticateAdmin } from '../middlewares/auth.js';
 import { upload } from '../middlewares/uploadInstiture.js';
@@ -53,6 +53,7 @@ const router = express.Router();
 // All routes in this file require admin authentication
 router.use(authenticateAdmin);
 router.get('/offer-leads', listInstituteOfferLeads);
+router.patch('/offer-leads/:leadId/cashback', updateCashback);
 
 // ════════════════════════════════════════════════════════════
 // STATS / DASHBOARD
