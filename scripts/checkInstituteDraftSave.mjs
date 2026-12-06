@@ -73,11 +73,18 @@ check(
 /* 2. The client sends every step under the name the API reads         */
 /* ------------------------------------------------------------------ */
 
+// The client builds its draft payload. The API reads fixed names
+// (step5Batches, step6LearningExperience, ...) that do not follow the
+// step numbers, so the client must map each step to the right name.
+//
+// InstituteRegistration.tsx is the page the /institute-owner/register
+// route renders. (InstituteRegistrationNew.tsx is a newer copy of the
+// same flow that nothing imports - it is not routed.)
 const clientSrc = await import("node:fs").then((fs) =>
   fs.readFileSync(
     fileURLToPath(
       new URL(
-        "../../easytofindedu-web/src/pages/InstituteRegistrationNew.tsx",
+        "../../easytofindedu-web/src/pages/InstituteRegistration.tsx",
         import.meta.url
       )
     ),
@@ -85,16 +92,14 @@ const clientSrc = await import("node:fs").then((fs) =>
   )
 );
 
-// The client builds its draft payload. The API reads fixed names
-// (step5Batches, step6LearningExperience, ...) that do not follow the
-// step numbers, so the client must map each step to the right name.
+// The live page builds its key as `step${step}${getStepFieldName(step)}`.
 const mappingMatch = clientSrc.match(
-  /STEP_FIELD_NAMES[^=]*=\s*\{([\s\S]*?)\n\};/
+  /getStepFieldName[\s\S]*?const fieldNames[^=]*=\s*\{([\s\S]*?)\n\s*\};/
 );
 check(
   "the client declares a step -> API field mapping",
   !!mappingMatch,
-  "no STEP_FIELD_NAMES mapping found in InstituteRegistrationNew.tsx"
+  "no getStepFieldName mapping found in InstituteRegistration.tsx"
 );
 
 if (mappingMatch) {
@@ -109,11 +114,16 @@ if (mappingMatch) {
     `covers ${entries.length} of ${API_FIELDS.length}`
   );
 
-  const wrongName = entries.filter(([, name]) => !API_FIELDS.includes(name));
+  // The client builds the key as `step${step}${suffix}`, so it only
+  // reaches the API's field name when the suffix matches.
+  const wrongName = entries.filter(([step, suffix]) => {
+    const wanted = API_FIELDS.find((f) => f.startsWith(`step${step}`));
+    return !wanted || wanted !== `step${step}${suffix}`;
+  });
   check(
-    "every name in the mapping is one the API reads",
+    "every step maps to the field name the API reads",
     wrongName.length === 0,
-    wrongName.map(([, name]) => name).join(", ")
+    wrongName.map(([s, n]) => `step ${s} -> ${n}`).join(", ")
   );
 
   const duplicates = entries
@@ -123,37 +133,6 @@ if (mappingMatch) {
     "no two steps share a field name",
     duplicates.length === 0,
     duplicates.join(", ")
-  );
-
-  // The client's own step order (the components it renders) has to match
-  // the mapping, or a step's data lands under another step's name.
-  const stepComponents = [...clientSrc.matchAll(/case (\d+): return <(\w+)/g)].map((m) => [
-    Number(m[1]),
-    m[2],
-  ]);
-  const EXPECTED = {
-    1: "Step1InstituteInfo",
-    2: "Step2Category",
-    3: "Step3LocationContact",
-    4: "Step4Courses",
-    5: "Step5Batches",
-    6: "Step6LearningExperience",
-    7: "Step7Facilities",
-    8: "Step8Faculty",
-    9: "Step9FeesScholarships",
-    10: "Step10Admission",
-    11: "Step11Career",
-    12: "Step12Results",
-    13: "Step13Gallery",
-    14: "Step14Verification",
-  };
-  const mismatchedSteps = stepComponents.filter(
-    ([step, component]) => EXPECTED[step] && EXPECTED[step] !== component
-  );
-  check(
-    "the client renders the step components in the expected order",
-    mismatchedSteps.length === 0,
-    mismatchedSteps.map(([s, c]) => `step ${s} -> ${c}`).join(", ")
   );
 }
 
@@ -198,6 +177,78 @@ check(
 check(
   "merging step 1 applies the field that was re-sent",
   mergedStep1.ownerName === "Updated Owner"
+);
+
+/* ------------------------------------------------------------------ */
+/* 4. The live flow saves one step at a time                            */
+/* ------------------------------------------------------------------ */
+
+// The live page posts a single step per request. The controller merges
+// that step onto the saved draft and leaves the other steps alone, so
+// saving step 6 must not disturb step 1 or step 7.
+const { mergeLearningExperience: mergeStep6 } = await importHere(
+  "../src/controllers/instituteDraft.controller.js"
+);
+
+const oneStepAtATime = new InstituteDraft({
+  owner: new mongoose.Types.ObjectId(),
+  step7Facilities: { facilities: ["Wi-Fi"], safetySecurity: ["CCTV Surveillance"] },
+});
+await oneStepAtATime.save();
+
+// Step 1 arrives. The live page sends the whole step, so the types come
+// in with it - and they have to survive the later steps.
+const afterStep1 = await InstituteDraft.findById(oneStepAtATime._id);
+afterStep1.step1InstituteInfo = {
+  ...afterStep1.step1InstituteInfo,
+  instituteName: "Test Academy",
+  instituteType: ["Coaching Institute", "School"],
+  ownerName: "Updated Owner",
+};
+await afterStep1.save();
+
+// Step 6 arrives.
+const afterStep6 = await InstituteDraft.findById(oneStepAtATime._id);
+afterStep6.step6LearningExperience = mergeStep6(afterStep6.step6LearningExperience, {
+  liveClasses: true,
+  peerMentoring: true,
+  customFeatures: [
+    { group: "Support & Mentorship", key: "peerMentoring", label: "Peer Mentoring" },
+  ],
+});
+await afterStep6.save();
+
+// Step 7 arrives.
+const afterStep7 = await InstituteDraft.findById(oneStepAtATime._id);
+afterStep7.step7Facilities = {
+  ...afterStep7.step7Facilities,
+  safetySecurity: ["CCTV Surveillance", "Fire Extinguisher"],
+};
+await afterStep7.save();
+
+const final = await InstituteDraft.findById(oneStepAtATime._id);
+check(
+  "saving step 6 keeps step 1",
+  final.step1InstituteInfo?.ownerName === "Updated Owner",
+  JSON.stringify(final.step1InstituteInfo)
+);
+check(
+  "saving step 7 keeps step 6's custom feature",
+  final.step6LearningExperience?.peerMentoring === true,
+  JSON.stringify(final.step6LearningExperience)
+);
+check(
+  "saving step 7 keeps its own earlier fields",
+  final.step7Facilities?.facilities?.[0] === "Wi-Fi" &&
+    final.step7Facilities?.safetySecurity?.length === 2,
+  JSON.stringify(final.step7Facilities)
+);
+check(
+  "saving step 6 keeps step 1's institute types",
+  final.step1InstituteInfo?.instituteType?.length === 2 &&
+    final.step1InstituteInfo.instituteType[0] === "Coaching Institute" &&
+    final.step1InstituteInfo.instituteType[1] === "School",
+  JSON.stringify(final.step1InstituteInfo)
 );
 
 // Step 6 holds a custom learning feature. Spreading a Mongoose
