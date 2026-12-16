@@ -5,9 +5,12 @@ const offerSchema = new mongoose.Schema(
     hostel: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Hostel",
-      required: true,
+      required: function () { return !this.institute && !this.college; },
       index: true,
     },
+    institute: { type: mongoose.Schema.Types.ObjectId, ref: 'Institute', index: true },
+    college: { type: mongoose.Schema.Types.ObjectId, ref: 'CollegeProfile', index: true },
+    listingOnly: { type: Boolean, default: false },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

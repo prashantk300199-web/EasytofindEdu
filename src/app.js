@@ -10,6 +10,7 @@ import errorHandler from "./middlewares/errorHandler.js";
 import { requestLogger, securityHeaders, validateRequestSize } from "./middlewares/requestLogger.js";
 import authRoutes from "./routes/auth.routes.js";
 import ownerRoutes from "./routes/owner.routes.js";
+import listingOffers from './routes/listingOffers.routes.js';
 import hostelRoutes from "./routes/hostel.routes.js";
 import offerRoutes from "./routes/offer.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
@@ -137,6 +138,7 @@ app.use("/api/v1/auth", authRoutes);  // includes /google route
 // otherwise the hostel-owner authenticateOwner middleware runs first on all /owner/* paths
 app.use("/api/v1/owner/institutes", ownerInstituteRoutes);
 app.use("/api/v1/owner", ownerRoutes);
+app.use('/api/v1/listing-offers', listingOffers);
 app.use("/api/v1/hostels", hostelRoutes);
 app.use("/api/v1/offers", offerRoutes);
 app.use("/api/v1/bookings", bookingRoutes);

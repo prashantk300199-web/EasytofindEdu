@@ -16,6 +16,7 @@ export const getPublicHostels = asyncHandler(async (req, res) => {
 
   const hostelIds = result.hostels.map(h => h._id);
   const activeOffers = await Offer.find({
+    listingOnly: { $ne: true },
     hostel: { $in: hostelIds },
     isActive: true,
     validTill: { $gte: new Date() }
@@ -54,6 +55,7 @@ export const getPublicHostelBySlug = asyncHandler(async (req, res) => {
   await trackView(hostel._id);
 
   const activeOffers = await Offer.find({
+    listingOnly: { $ne: true },
     hostel: hostel._id,
     isActive: true,
     validTill: { $gte: new Date() }

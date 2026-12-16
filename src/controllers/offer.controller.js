@@ -67,7 +67,7 @@ export const getOffersByHostel = asyncHandler(async (req, res) => {
     query.validTill = { $gte: new Date() };
   }
 
-  const offers = await Offer.find(query).sort({ createdAt: -1 });
+  const offers = await Offer.find({ ...query, listingOnly: { $ne: true } }).sort({ createdAt: -1 });
 
   res.status(200).json(new ApiResponse(200, "Offers retrieved successfully", offers));
 });
@@ -79,7 +79,7 @@ export const updateOffer = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
 
-  const offer = await Offer.findById(id).populate("hostel");
+  const offer = await Offer.findOne({ _id: id, listingOnly: { $ne: true } }).populate("hostel");
   if (!offer) {
     throw new ApiError(404, "Offer not found");
   }
@@ -103,7 +103,7 @@ export const updateOffer = asyncHandler(async (req, res) => {
 export const deleteOffer = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const offer = await Offer.findById(id).populate("hostel");
+  const offer = await Offer.findOne({ _id: id, listingOnly: { $ne: true } }).populate("hostel");
   if (!offer) {
     throw new ApiError(404, "Offer not found");
   }
@@ -124,7 +124,7 @@ export const deleteOffer = asyncHandler(async (req, res) => {
 export const toggleOfferStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const offer = await Offer.findById(id).populate("hostel");
+  const offer = await Offer.findOne({ _id: id, listingOnly: { $ne: true } }).populate("hostel");
   if (!offer) {
     throw new ApiError(404, "Offer not found");
   }
@@ -144,7 +144,7 @@ export const toggleOfferStatus = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/offers/admin/all
 // @access  Private (Admin)
 export const getAllOffers = asyncHandler(async (req, res) => {
-  const offers = await Offer.find()
+  const offers = await Offer.find({ listingOnly: { $ne: true } })
     .populate({
       path: "hostel",
       select: "name address location",
