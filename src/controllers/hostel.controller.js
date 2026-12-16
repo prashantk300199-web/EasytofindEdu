@@ -1,3 +1,4 @@
+import { generateListingDescription } from '../services/listingDescription.service.js';
 import Hostel from "../models/Hostel.js";
 import User from "../models/User.js";
 import HostelInquiry from "../models/HostelInquiry.js";
@@ -267,6 +268,8 @@ export const createHostel = asyncHandler(async (req, res) => {
       uploadedPublicIds.length = 0;
       throw new ApiError(500, "Failed to generate unique hostel identifier. Please try again.");
     }
+
+    hostelData.description = await generateListingDescription("hostel", hostelData);
 
     // Create hostel document
     const hostel = await Hostel.create({

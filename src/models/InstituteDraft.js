@@ -347,6 +347,7 @@ const instituteDraftSchema = new mongoose.Schema({
   // Step 13: Gallery & Online Presence
   step13Gallery: {
     galleryFiles: [String],
+    achievementPhotos: [String],
     galleryPreviews: [String],
     videoUrl: String,
     website: String,
@@ -440,7 +441,7 @@ instituteDraftSchema.methods.calculateCompletion = function() {
   if (this.step11Career) completedSteps++;
   if (this.step12Results) completedSteps++;
   if (this.step13Gallery?.galleryPreviews?.length > 0 || this.step13Gallery?.website) completedSteps++;
-  if (this.step14Verification?.ownerName && this.step14Verification?.idProofPreview) completedSteps++;
+  if (this.step14Verification?.ownerName && this.step14Verification?.designation) completedSteps++;
 
   this.completionPercentage = Math.round((completedSteps / totalSteps) * 100);
   return this.completionPercentage;

@@ -1,3 +1,4 @@
+import { generateListingDescription } from '../services/listingDescription.service.js';
 import CollegeDraft from '../models/CollegeDraft.js';
 import { uploadOnCloudinary } from '../config/cloudinary.js';
 
@@ -192,6 +193,7 @@ export const submitDraft = async (req, res) => {
       });
     }
 
+    draft.step1BasicInfo.about = await generateListingDescription('college', draft);
     draft.status = 'submitted';
     draft.verificationStatus = 'submitted';
     draft.submittedAt = new Date();

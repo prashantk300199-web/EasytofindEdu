@@ -1,3 +1,4 @@
+import { generateListingDescription } from '../services/listingDescription.service.js';
 import mongoose from 'mongoose';
 import { prepareCourseDescriptions } from '../services/courseDescription.service.js';
 import Institute from '../models/Institute.js';
@@ -122,7 +123,17 @@ export const saveDraft = async (req, res) => {
     if (step10Admission) draft.step10Admission = { ...draft.step10Admission, ...step10Admission };
     if (step11Career) draft.step11Career = { ...draft.step11Career, ...step11Career };
     if (step12Results) draft.step12Results = { ...draft.step12Results, ...step12Results };
-    if (step13Gallery) draft.step13Gallery = { ...draft.step13Gallery, ...step13Gallery };
+    if (step13Gallery) {
+      const { achievementPhotos, ...gallery } = step13Gallery;
+      if (achievementPhotos !== undefined) {
+        if (!Array.isArray(achievementPhotos) || achievementPhotos.length > 12 ||
+          achievementPhotos.some(url => typeof url !== 'string' || !/^https:\/\/res\.cloudinary\.com\//i.test(url))) {
+          return res.status(400).json({ success: false, message: 'Upload up to 12 achievement photos before saving.' });
+        }
+        gallery.achievementPhotos = achievementPhotos;
+      }
+      draft.step13Gallery = { ...(draft.step13Gallery?.toObject?.() ?? draft.step13Gallery), ...gallery };
+    }
     if (step14Verification) draft.step14Verification = { ...draft.step14Verification, ...step14Verification };
 
     // Calculate completion percentage
@@ -169,10 +180,15 @@ export const uploadDraftFile = async (req, res) => {
       });
     }
 
+    const achievementUpload = Number(stepNumber) === 13 && fieldName === 'achievementPhotos';
+    if (achievementUpload && (!/^image\/(jpeg|png|webp|gif)$/.test(req.file.mimetype) || req.file.size > 5 * 1024 * 1024)) {
+      return res.status(400).json({ success: false, message: 'Choose an image under 5 MB.' });
+    }
+
     // Upload to Cloudinary
     const result = await uploadOnCloudinary(req.file, {
       folder: `institute-drafts/${ownerId}`,
-      resource_type: 'auto',
+      resource_type: achievementUpload ? 'image' : 'auto',
     });
 
     // Store file URL based on step and field
@@ -183,6 +199,9 @@ export const uploadDraftFile = async (req, res) => {
         success: false,
         message: 'File storage service returned no URL. Please try again.',
       });
+    }
+    if (achievementUpload) {
+      return res.status(200).json({ success: true, data: { url: fileUrl } });
     }
     const stepKey = `step${stepNumber}`;
 
@@ -294,12 +313,14 @@ export const submitDraft = async (req, res) => {
       });
     }
 
-    if (!draft.step14Verification?.ownerName || !draft.step14Verification?.idProofPreview) {
+    if (!draft.step14Verification?.ownerName || !draft.step14Verification?.designation) {
       return res.status(400).json({
         success: false,
-        message: 'Verification documents are required'
+        message: 'Representative name and designation are required'
       });
     }
+
+    draft.step1InstituteInfo.about = await generateListingDescription('institute', draft);
 
     // Update status to submitted (or re-submitted)
     draft.status = 'submitted';

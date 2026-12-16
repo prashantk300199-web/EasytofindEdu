@@ -116,6 +116,7 @@ const instituteSchema = new mongoose.Schema({
   },
   totalBranches: Number,
   about: String,
+  achievementPhotos: [String],
   avgFacultyExperience: Number,
 
   // Institute type(s). An institute can be more than one thing at once

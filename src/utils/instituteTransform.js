@@ -303,6 +303,8 @@ export function buildInstituteUpdateFromDraft(draft) {
     $set.feeIncludesGst = s9.feeIncludesGst;
   }
 
+  if (Array.isArray(s13.achievementPhotos)) $set.achievementPhotos = s13.achievementPhotos.filter(url => /^https:\/\//i.test(url));
+
   // Gallery
   if (Array.isArray(s13.galleryFiles) && s13.galleryFiles.length) {
     $set.galleryImages = s13.galleryFiles

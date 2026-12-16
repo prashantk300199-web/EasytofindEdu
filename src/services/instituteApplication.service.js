@@ -110,8 +110,8 @@ export const approveApplicationService = async (id, adminId, adminName) => {
     throw new ApiError(400, 'Institute name is required');
   }
 
-  if (!draft.step14Verification?.ownerName || !draft.step14Verification?.idProofFile) {
-    throw new ApiError(400, 'Verification documents are incomplete');
+  if (!draft.step14Verification?.ownerName) {
+    throw new ApiError(400, 'Representative name is required');
   }
 
   // Update verification status

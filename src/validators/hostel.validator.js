@@ -129,7 +129,7 @@ export const createHostelSchema = Joi.object({
     .valid(...Object.values(HOSTEL_TYPE), "co-ed")
     .required(),
 
-  description: Joi.string().trim().max(2000).required(),
+  description: Joi.string().trim().max(2000).allow('').optional(),
 
   is_open: joiBoolean.default(true),
 
@@ -365,6 +365,6 @@ export const createHostelSchema = Joi.object({
 /* -------------------------------------------------------------------------- */
 
 export const updateHostelSchema = createHostelSchema.fork(
-  ["name", "hostel_type", "description", "address", "location", "rent", "rooms"],
+  ["name", "hostel_type", "address", "location", "rent", "rooms"],
   (schema) => schema.optional()
 );
