@@ -1,3 +1,4 @@
+import CollegeProfile from '../models/college.model.js';
 import ScheduleVisit from "../models/ScheduleVisit.js";
 import Hostel from "../models/Hostel.js";
 import College from "../models/College.js";
@@ -33,7 +34,7 @@ export async function createScheduleVisit(req, res) {
       property = await Hostel.findById(propertyId);
       propertyName = property?.name || 'Unknown Hostel';
     } else if (propertyType === 'college') {
-      property = await College.findById(propertyId);
+      property = await CollegeProfile.findById(propertyId) ?? await College.findById(propertyId);
       propertyName = property?.name || 'Unknown College';
     } else if (propertyType === 'institute') {
       property = await Institute.findById(propertyId);
@@ -162,7 +163,7 @@ export async function getPropertyScheduleVisits(req, res) {
 // Get user's schedule visits
 export async function getUserScheduleVisits(req, res) {
   try {
-    const userId = req.user._id;
+    const userId = req.student._id;
 
     const scheduleVisits = await ScheduleVisit.find({ studentId: userId })
       .sort({ createdAt: -1 });

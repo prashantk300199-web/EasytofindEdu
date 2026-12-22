@@ -1,3 +1,4 @@
+import homeBannerRoutes from './routes/homeBanner.routes.js';
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -96,8 +97,7 @@ app.use(cors({
   maxAge: 86400, // 24 hours - cache preflight requests
 }));
 
-// Handle preflight requests explicitly
-app.options('*', cors());
+// The allowlisted CORS middleware above handles OPTIONS before authentication.
 
 // Logging middleware
 app.use(morgan("dev"));
@@ -141,6 +141,7 @@ app.use("/api/v1/owner", ownerRoutes);
 app.use('/api/v1/listing-offers', listingOffers);
 app.use("/api/v1/hostels", hostelRoutes);
 app.use("/api/v1/offers", offerRoutes);
+app.use("/api/v1/home-banners", homeBannerRoutes);
 app.use("/api/v1/bookings", bookingRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/admin/auth", adminAuthRoutes);

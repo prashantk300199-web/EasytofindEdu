@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 
 const inquirySchema = new mongoose.Schema(
   {
+    source: {type:String,enum:['general','institute-fees'],default:'general'},
+    student: {type:mongoose.Schema.Types.ObjectId,ref:'Student'},
+    institute: {type:mongoose.Schema.Types.ObjectId,ref:'Institute'},
+    instituteName: String,
+    email: String,
     fullName: {
       type: String,
       required: [true, "Name is required"],
@@ -9,7 +14,7 @@ const inquirySchema = new mongoose.Schema(
     },
     contactNumber: {
       type: String,
-      required: [true, "Phone number is required"],
+      required: function() { return this.source !== "institute-fees" },
       trim: true,
     },
     lookingFor: {

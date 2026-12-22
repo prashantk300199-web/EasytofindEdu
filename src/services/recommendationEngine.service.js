@@ -1,5 +1,5 @@
 import CareerPathNode from "../models/CareerPathNode.js";
-import StudentCareerProfile from "../models/Students.js";
+import Student from "../models/Students.js";
 import ApiError from "../utils/ApiError.js";
 import { NODE_STATUS, SORTING_OPTIONS } from "../constants/careerGuidance.constants.js";
 
@@ -15,9 +15,10 @@ const logger = {
  */
 export const generateRecommendations = async (studentId, limit = 10) => {
   try {
-    const profile = await StudentCareerProfile.findOne({ studentId });
+    const student=await Student.findById(studentId).select("+careerGuidance.answers");
+    const profile=student?.careerGuidance;
 
-    if (!profile || !profile.isProfileComplete) {
+    if (!profile || !profile.isQuestionnaireCompleted || !profile.answers) {
       throw new ApiError(400, "Complete questionnaire first");
     }
 
@@ -50,7 +51,7 @@ export const generateRecommendations = async (studentId, limit = 10) => {
       .slice(0, limit);
 
     if (recommendations.length === 0) {
-      logger.warn("No matching recommendations found", { studentId });
+      logger.info("No matching recommendations found");
       return [];
     }
 
@@ -63,7 +64,7 @@ export const generateRecommendations = async (studentId, limit = 10) => {
     profile.lastRecommendationGeneratedAt = new Date();
     profile.lastActivityAt = new Date();
 
-    await profile.save();
+    await student.save();
 
     logger.info("Recommendations generated", {
       studentId,

@@ -49,14 +49,13 @@ export const getDraft = async (req, res) => {
     let draft = await InstituteDraft.findOne({ owner: ownerId }).sort({ lastSavedAt: -1 });
 
     if (!draft) {
-      // No record at all — create a fresh one.
+      // A first visit can issue concurrent reads. Persist only on save or upload.
       draft = new InstituteDraft({
         owner: ownerId,
         status: 'draft',
         currentStep: 1,
         completionPercentage: 0
       });
-      await draft.save();
     }
 
     res.status(200).json({
@@ -102,15 +101,35 @@ export const saveDraft = async (req, res) => {
       draft = new InstituteDraft({ owner: ownerId, status: 'draft' });
     }
 
-    // Update fields - Phase 6 supports all 14 steps
+    if (step4Courses || step5Batches || step9Fees || step10Admission) {
+      if (draft.verificationStatus !== 'verified' ||
+          !await Institute.exists({ createdBy: ownerId, isActive: true, isApproved: true })) {
+        return res.status(403).json({ success: false, message: 'Admin approval is required before managing courses and batches.' });
+      }
+    }
     if (currentStep) draft.currentStep = currentStep;
     if (step1InstituteInfo) draft.step1InstituteInfo = { ...draft.step1InstituteInfo, ...step1InstituteInfo };
-    if (step2Category) draft.step2Category = { ...draft.step2Category, ...step2Category };
+    if (step2Category) {
+      const values = step2Category.primaryCategories ?? [step2Category.primaryCategory];
+      if (!Array.isArray(values) || !values.length || values.length > 50 ||
+          values.some(value => typeof value !== 'string' || !value.trim() || value.length > 150)) {
+        return res.status(400).json({ success: false, message: 'Choose at least one valid category.' });
+      }
+      const primaryCategories = [...new Set(values.map(value => value.trim()))];
+      draft.step2Category = { ...step2Category, primaryCategory: primaryCategories[0], primaryCategories };
+    }
     if (step3LocationContact) draft.step3LocationContact = { ...draft.step3LocationContact, ...step3LocationContact };
     if (step4Courses && Array.isArray(step4Courses.courses)) {
       draft.step4Courses.courses = await prepareCourseDescriptions(draft, step4Courses.courses);
     }
-    if (step5Batches) draft.step5Batches = { ...draft.step5Batches, ...step5Batches };
+    if (step5Batches) {
+      const courses = draft.step4Courses?.courses || [];
+      if (!Array.isArray(step5Batches.batches) || step5Batches.batches.some(batch =>
+          !batch?.courseId || !courses.some(course => course.id === batch.courseId))) {
+        return res.status(400).json({ success: false, message: 'Link each batch to one of your saved courses.' });
+      }
+      draft.step5Batches = step5Batches;
+    }
     if (step6LearningExperience) {
       draft.step6LearningExperience = mergeLearningExperience(
         draft.step6LearningExperience,
@@ -137,7 +156,8 @@ export const saveDraft = async (req, res) => {
     if (step14Verification) draft.step14Verification = { ...draft.step14Verification, ...step14Verification };
 
     // Calculate completion percentage
-    draft.calculateCompletion();
+    if (draft.verificationStatus === 'verified') draft.completionPercentage = 100;
+    else draft.calculateCompletion();
 
     // Update last saved timestamp
     draft.lastSavedAt = new Date();

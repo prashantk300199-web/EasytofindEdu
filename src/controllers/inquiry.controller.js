@@ -9,11 +9,15 @@ import asyncHandler from "../utils/asyncHandler.js";
  * @access Public
  */
 export const createInquiry = asyncHandler(async (req, res) => {
-  const { fullName, contactNumber, lookingFor, ...otherFields } = req.body;
-
-  if (!fullName || !contactNumber || !lookingFor) {
-    throw new ApiError(400, "Full name, contact number and looking for are required");
+  const { fullName, contactNumber, lookingFor } = req.body;
+  const otherFields = {};
+  for (const field of ['budget','bedType','area','state','courseType','otherSkill','stream']){
+    if(typeof req.body[field]==='string') otherFields[field]=req.body[field].trim().slice(0,250);
   }
+  if(typeof fullName!=='string'||!fullName.trim()||fullName.length>100||typeof contactNumber!=='string'||!/^\+?[0-9 ()-]{7,20}$/.test(contactNumber)||!/^\d{7,15}$/.test(contactNumber.replace(/\D/g,''))||!['Institute','Hostel','College'].includes(lookingFor)){
+    throw new ApiError(400,'Enter your name, a valid phone number and a category.');
+  }
+
 
   const inquiry = await Inquiry.create({
     fullName,
@@ -36,11 +40,14 @@ export const getAllInquiries = asyncHandler(async (req, res) => {
   const { page = 1, limit = 20, status, lookingFor } = req.query;
 
   const filter = {};
+  if(req.query.source==='institute-fees')filter.source='institute-fees';
+  if(req.query.source==='general')filter.source={$ne:'institute-fees'};
+  res.set('Cache-Control','private, no-store');
   if (status) filter.status = status;
   if (lookingFor) filter.lookingFor = lookingFor;
 
   const inquiries = await Inquiry.find(filter)
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .skip((page - 1) * limit)
     .limit(limit);
 

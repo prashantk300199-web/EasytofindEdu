@@ -1,6 +1,7 @@
 import Joi from "joi";
 
 export const registerValidator = Joi.object({
+  referralCode:Joi.string().trim().max(64).optional(),
   name: Joi.string().required().trim().max(100),
   email: Joi.string().email().required().lowercase().trim(),
   phone: Joi.string().required().trim().max(15),

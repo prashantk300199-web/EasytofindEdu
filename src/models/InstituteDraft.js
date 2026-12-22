@@ -209,6 +209,7 @@ const instituteDraftSchema = new mongoose.Schema({
   // Step 2: Category Selection
   step2Category: {
     primaryCategory: String,
+    primaryCategories: [String],
     subcategories: [String],
     categorySpecificData: mongoose.Schema.Types.Mixed
   },
@@ -425,19 +426,15 @@ instituteDraftSchema.methods.updateLastSaved = function() {
 // Method to calculate completion percentage
 instituteDraftSchema.methods.calculateCompletion = function() {
   let completedSteps = 0;
-  const totalSteps = 14;
+  const totalSteps = 10;
 
   // Check each step for completion
   if (this.step1InstituteInfo?.instituteName) completedSteps++;
   if (this.step2Category?.primaryCategory) completedSteps++;
   if (this.step3LocationContact?.fullAddress) completedSteps++;
-  if (this.step4Courses?.courses?.length > 0) completedSteps++;
-  if (this.step5Batches?.batches?.length > 0) completedSteps++;
   if (this.step6LearningExperience) completedSteps++;
   if (this.step7Facilities?.facilities?.length > 0) completedSteps++;
   if (this.step8Faculty?.totalFaculty) completedSteps++;
-  if (this.step9Fees?.totalPayableAmount || this.step9Fees?.courseFee) completedSteps++;
-  if (this.step10Admission?.admissionType) completedSteps++;
   if (this.step11Career) completedSteps++;
   if (this.step12Results) completedSteps++;
   if (this.step13Gallery?.galleryPreviews?.length > 0 || this.step13Gallery?.website) completedSteps++;

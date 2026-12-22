@@ -174,6 +174,9 @@ const instituteSchema = new mongoose.Schema({
   // Target examinations / programs the institute prepares students for.
   // Stored as an array of free-form strings so it works for predefined
   // examinations (e.g. "NEET UG", "JEE Main") and custom ones.
+  categories: [String],
+  batchSchedule: [{ _id: false, batchName: String, courseName: String, startDate: String,
+    classTiming: String, mode: String, status: String }],
   subcategories: { type: [String], default: [] },
 
   // Per-course category values, surfaced from the embedded course list.

@@ -149,6 +149,10 @@ const studentSchema = new mongoose.Schema(
     // All career guidance fields grouped under this object
     // Existing code unaffected - backward compatible
     careerGuidance: {
+      answers: {type:mongoose.Schema.Types.Mixed,select:false},
+      profileCompletionPercentage:Number,
+      recommendedNodes:[{nodeId:mongoose.Schema.Types.ObjectId,matchScore:Number,generatedAt:Date}],
+      lastRecommendationGeneratedAt:Date,
       // Profile reference
       profileId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -214,6 +218,7 @@ const studentSchema = new mongoose.Schema(
         {
           nodeId: mongoose.Schema.Types.ObjectId,
           savedAt: Date,
+          notes:String,
           status: {
             type: String,
             enum: ["interested", "exploring", "decided", "pursuing"],

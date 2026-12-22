@@ -1,3 +1,4 @@
+import CareerPathNode from '../models/CareerPathNode.js';
 import careerGuidanceService from "../services/CareerGuidance.service.js";
 import recommendationEngine from "../services/recommendationEngine.service.js";
 import careerTreeBuilder from "../services/careerTreeBuilder.service.js";
@@ -23,7 +24,7 @@ export const getQuestionnaire = asyncHandler(async (req, res) => {
   const questions = await careerGuidanceService.getAllActiveQuestions(category);
 
   res.status(200).json(
-    new ApiResponse(200, questions, "Questions retrieved successfully")
+    new ApiResponse(200, "Questions retrieved successfully", questions)
   );
 });
 
@@ -35,7 +36,7 @@ export const getFeaturedCourses = asyncHandler(async (req, res) => {
   const courses = await careerGuidanceService.getFeaturedCourses();
 
   res.status(200).json(
-    new ApiResponse(200, courses, "Featured courses retrieved successfully")
+    new ApiResponse(200, "Featured courses retrieved successfully", courses)
   );
 });
 
@@ -67,7 +68,7 @@ export const searchCourses = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json(
-    new ApiResponse(200, result, "Courses searched successfully")
+    new ApiResponse(200, "Courses searched successfully", result)
   );
 });
 
@@ -81,7 +82,7 @@ export const getCourseDetails = asyncHandler(async (req, res) => {
   const course = await careerGuidanceService.getCourseDetails(id);
 
   res.status(200).json(
-    new ApiResponse(200, course, "Course details retrieved successfully")
+    new ApiResponse(200, "Course details retrieved successfully", course)
   );
 });
 
@@ -123,7 +124,7 @@ export const submitAnswers = asyncHandler(async (req, res) => {
   }
 
   res.status(200).json(
-    new ApiResponse(200, result, "Answers submitted successfully")
+    new ApiResponse(200, "Answers submitted successfully", result)
   );
 });
 
@@ -142,7 +143,7 @@ export const getRecommendations = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json(
-    new ApiResponse(200, recommendations, "Recommendations generated successfully")
+    new ApiResponse(200, "Recommendations generated successfully", recommendations)
   );
 });
 
@@ -156,7 +157,7 @@ export const getNextPaths = asyncHandler(async (req, res) => {
   const nextPaths = await recommendationEngine.getNextPaths(nodeId);
 
   res.status(200).json(
-    new ApiResponse(200, nextPaths, "Next paths retrieved successfully")
+    new ApiResponse(200, "Next paths retrieved successfully", nextPaths)
   );
 });
 
@@ -170,7 +171,7 @@ export const getPrerequisites = asyncHandler(async (req, res) => {
   const prerequisites = await recommendationEngine.getPrerequisitePaths(nodeId);
 
   res.status(200).json(
-    new ApiResponse(200, prerequisites, "Prerequisites retrieved successfully")
+    new ApiResponse(200, "Prerequisites retrieved successfully", prerequisites)
   );
 });
 
@@ -189,7 +190,7 @@ export const savePath = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json(
-    new ApiResponse(200, profile, "Career path saved successfully")
+    new ApiResponse(200, "Career path saved successfully", profile)
   );
 });
 
@@ -207,7 +208,7 @@ export const getSavedPaths = asyncHandler(async (req, res) => {
   );
 
   res.status(200).json(
-    new ApiResponse(200, result, "Saved paths retrieved successfully")
+    new ApiResponse(200, "Saved paths retrieved successfully", result)
   );
 });
 
@@ -219,7 +220,7 @@ export const getMyProfile = asyncHandler(async (req, res) => {
   const profile = await careerGuidanceService.getStudentProfile(req.user._id);
 
   res.status(200).json(
-    new ApiResponse(200, profile, "Profile retrieved successfully")
+    new ApiResponse(200, "Profile retrieved successfully", profile)
   );
 });
 
@@ -245,12 +246,14 @@ export const getNodes = asyncHandler(async (req, res) => {
 
   const filter = { status: 'active' };
 
+  if (query && typeof query !== "string") throw new ApiError(400, "Invalid search");
   if (query) {
+    const literal = query.slice(0,120).replace(/[.*+?^$()|[\]\\]/g, match => "\\" + match);
     filter.$or = [
-      { title: { $regex: query, $options: 'i' } },
-      { description: { $regex: query, $options: 'i' } },
-      { keywords: { $regex: query, $options: 'i' } },
-      { tags: { $regex: query, $options: 'i' } },
+      { title: { $regex: literal, $options: 'i' } },
+      { description: { $regex: literal, $options: 'i' } },
+      { keywords: { $regex: literal, $options: 'i' } },
+      { tags: { $regex: literal, $options: 'i' } },
     ];
   }
   if (qualification) filter.applicableQualifications = qualification;
@@ -269,6 +272,8 @@ export const getNodes = asyncHandler(async (req, res) => {
   if (sortBy === 'quickest') sort = { 'duration.value': 1 };
   if (sortBy === 'newest') sort = { createdAt: -1 };
 
+  if(!/^[1-9]\d{0,5}$/.test(String(page)) || !/^[1-9]\d?$|^100$/.test(String(limit))) throw new ApiError(400, "Invalid pagination");
+  sort._id=1;
   const skip = (parseInt(page) - 1) * parseInt(limit);
 
   const [nodes, total] = await Promise.all([
@@ -282,10 +287,10 @@ export const getNodes = asyncHandler(async (req, res) => {
   ]);
 
   res.status(200).json(
-    new ApiResponse(200, {
+    new ApiResponse(200, 'Career nodes retrieved successfully', {
       nodes,
       pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) },
-    }, 'Career nodes retrieved successfully')
+    })
   );
 });
 
@@ -296,19 +301,19 @@ export const getNodes = asyncHandler(async (req, res) => {
 export const getNodeDetail = asyncHandler(async (req, res) => {
   const { nodeId } = req.params;
 
-  const node = await CareerPathNode.findById(nodeId)
+  const node = await CareerPathNode.findOne({_id:nodeId,status:'active'})
     .populate('prerequisiteNodeIds', 'title slug nodeType difficultyLevel level duration thumbnail')
     .populate('nextNodeIds', 'title slug nodeType difficultyLevel level duration thumbnail')
     .lean();
 
   if (!node) throw new ApiError(404, 'Career not found');
 
-  await CareerPathNode.updateOne({ _id: nodeId }, { $inc: { viewCount: 1 } });
+  if(!req.app.locals.readOnlyPreview) await CareerPathNode.updateOne({ _id: nodeId }, { $inc: { viewCount: 1 } });
 
   // Remove unsupported/unverified fields before returning to student
   const { cost, successMetrics, careerOutcomes, ...safeNode } = node;
 
-  res.status(200).json(new ApiResponse(200, safeNode, 'Career detail retrieved'));
+  res.status(200).json(new ApiResponse(200, 'Career detail retrieved', safeNode));
 });
 
 /**
@@ -387,12 +392,12 @@ export const getRoadmap = asyncHandler(async (req, res) => {
     nodes: annotatedNodes.filter((n) => PHASE_MAP[n.nodeType] === phase),
   })).filter((p) => p.nodes.length > 0);
 
-  res.status(200).json(new ApiResponse(200, {
+  res.status(200).json(new ApiResponse(200, 'Roadmap generated', {
     targetNodeId: nodeId,
     targetTitle: fullNodes.find((n) => n._id.toString() === nodeId)?.title,
     phases: roadmap,
     totalNodes: annotatedNodes.length,
-  }, 'Roadmap generated'));
+  }));
 });
 
 /**
@@ -448,7 +453,7 @@ export const getCareerAreas = asyncHandler(async (req, res) => {
     { id: 'public_service', label: 'Public Service', ...AREA_MAPPING['Public Service'], tags: ['government', 'upsc', 'defence', 'civil services'] },
   ];
 
-  res.status(200).json(new ApiResponse(200, { areas, total: areas.length }, 'Career areas retrieved'));
+  res.status(200).json(new ApiResponse(200, 'Career areas retrieved', { areas, total: areas.length }));
 });
 
 /**
@@ -594,7 +599,7 @@ export const iDontKnow = asyncHandler(async (req, res) => {
     });
 
   res.status(200).json(
-    new ApiResponse(200, { suggestions: ranked, totalAnswered: Object.values(req.body).filter(Boolean).length }, 'Career suggestions generated')
+    new ApiResponse(200, 'Career suggestions generated', { suggestions: ranked, totalAnswered: Object.values(req.body).filter(Boolean).length })
   );
 });
 

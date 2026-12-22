@@ -22,7 +22,7 @@ export const attachStudentIfPresent = async (req, res, next) => {
     const decoded = jwt.verify(token, env.jwt.secret);
     if (decoded.role !== "student") return next();
 
-    const student = await Student.findById(decoded.id).select("_id name");
+    const student = await Student.findById(decoded.id).select("_id name status");
     if (student && student.status !== "blocked") {
       req.user = student;
       req.student = student;

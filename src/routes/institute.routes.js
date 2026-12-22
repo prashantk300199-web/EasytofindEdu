@@ -1,5 +1,6 @@
 import { authenticateStudent } from '../middlewares/AuthenticateStudents.js';
 import { getInstituteOffer, listStudentCashback, requestInstituteDetails, startInstituteOffer } from '../controllers/instituteOffer.controller.js';
+import { requireFeeAccess, requestFees } from '../services/instituteFees.js';
 import express from 'express';
 import {
   getPublicInstitutes,
@@ -16,7 +17,7 @@ import {
 const router = express.Router();
 
 // ════════════════════════════════════════════════════════════
-// PUBLIC INSTITUTE ROUTES — No authentication required
+// Public catalogue and student-only fees
 // Prefix: /api/v1/institutes
 //
 // Only approved + active institutes are exposed here.
@@ -47,7 +48,8 @@ router.post('/:id/offer', authenticateStudent, startInstituteOffer);
 router.get('/:id/offer', authenticateStudent, getInstituteOffer);
 router.get('/:id/batches', getPublicBatchesByInstitute);
 router.get('/:id/courses', getPublicCoursesByInstitute);
-router.get('/:id/fee-structures', getPublicFeeStructuresByInstitute);
+router.post('/:id/fee-access', authenticateStudent, requestFees);
+router.get('/:id/fee-structures', authenticateStudent, requireFeeAccess, getPublicFeeStructuresByInstitute);
 router.get('/:id/results', getPublicResultsByInstitute);
 
 export default router;

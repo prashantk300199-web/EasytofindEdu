@@ -9,7 +9,7 @@ dns.setDefaultResultOrder("ipv4first");
 const attemptListen = (port) =>
   new Promise((resolve, reject) => {
     const server = app
-      .listen(port)
+      .listen(port, process.env.API_BIND_HOST || undefined)
       .on("listening", () => resolve(server))
       .on("error", (err) => reject(err));
 

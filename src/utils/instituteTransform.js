@@ -125,11 +125,18 @@ export function buildInstituteUpdateFromDraft(draft) {
   // Category & subcategories — normalize the new array shape and accept
   // a legacy single-string subcategory field so older drafts remain
   // readable.
-  if (s2.primaryCategory) $set.category = s2.primaryCategory;
+  if (s2.primaryCategory) {
+    $set.category = s2.primaryCategory;
+    $set.categories = s2.primaryCategories?.length ? s2.primaryCategories : [s2.primaryCategory];
+  }
+  const courseNames = new Map((s4.courses || []).map(c => [c.id, c.courseName || c.name]));
+  $set.batchSchedule = (draft.step5Batches?.batches || []).filter(b => b.courseId && courseNames.has(b.courseId))
+    .map(({ batchName, courseId, startDate, classTiming, mode, status }) =>
+      ({ batchName, courseName: courseNames.get(courseId), startDate, classTiming, mode, status }));
   const subArr = Array.isArray(s2.subcategories)
     ? s2.subcategories.filter(Boolean)
     : (typeof s2.subcategory === 'string' && s2.subcategory.trim() ? [s2.subcategory.trim()] : []);
-  if (subArr.length) $set.subcategories = subArr;
+  if (s2.primaryCategory || subArr.length) $set.subcategories = subArr;
 
   // Courses (free-text from step 4) — surface their categories for the
   // public detail page and downstream search/filter. Backward-compatible:

@@ -36,7 +36,7 @@ export const getInstituteApplicationsService = async (filters = {}) => {
 
   // Filter by category
   if (category) {
-    query['step2Category.primaryCategory'] = category;
+    query.$and = [{ $or: [{ 'step2Category.primaryCategory': category }, { 'step2Category.primaryCategories': category }] }];
   }
 
   // Filter by location

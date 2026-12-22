@@ -1,3 +1,4 @@
+import {attachStudentIfPresent} from '../middlewares/attachStudentIfPresent.js';
 import { Router } from "express";
 import {
   getQuestionnaire,
@@ -86,7 +87,7 @@ router.get(
     });
 
     res.status(200).json(
-      new ApiResponse(200, stats, "Statistics retrieved successfully")
+      new ApiResponse(200, "Statistics retrieved successfully", stats)
     );
   })
 );
@@ -146,7 +147,7 @@ router.get(
       rootNodes.map((node) => buildTree(node._id))
     );
 
-    res.status(200).json(new ApiResponse(200, tree, "Career tree retrieved"));
+    res.status(200).json(new ApiResponse(200, "Career tree retrieved", tree));
   })
 );
 
@@ -217,7 +218,7 @@ router.get(
     }
 
     res.status(200).json(
-      new ApiResponse(200, paths, "Paths retrieved successfully")
+      new ApiResponse(200, "Paths retrieved successfully", paths)
     );
   })
 );
@@ -255,6 +256,7 @@ router.get(
     res.status(200).json(
       new ApiResponse(
         200,
+        "Courses retrieved successfully",
         {
           courses,
           pagination: {
@@ -263,8 +265,7 @@ router.get(
             total,
             totalPages: Math.ceil(total / limit),
           },
-        },
-        "Courses retrieved successfully"
+        }
       )
     );
   })
@@ -309,7 +310,7 @@ router.get(
     }
 
     res.status(200).json(
-      new ApiResponse(200, courses, "Courses retrieved for comparison")
+      new ApiResponse(200, "Courses retrieved for comparison", courses)
     );
   })
 );
@@ -339,7 +340,7 @@ router.get(
       .lean();
 
     res.status(200).json(
-      new ApiResponse(200, topCourses, "Top courses retrieved successfully")
+      new ApiResponse(200, "Top courses retrieved successfully", topCourses)
     );
   })
 );
@@ -366,7 +367,7 @@ router.get(
       .lean();
 
     res.status(200).json(
-      new ApiResponse(200, courses, "High success rate courses retrieved")
+      new ApiResponse(200, "High success rate courses retrieved", courses)
     );
   })
 );
@@ -393,7 +394,7 @@ router.get(
       .lean();
 
     res.status(200).json(
-      new ApiResponse(200, courses, "Affordable courses retrieved successfully")
+      new ApiResponse(200, "Affordable courses retrieved successfully", courses)
     );
   })
 );
@@ -420,7 +421,7 @@ router.get(
       .lean();
 
     res.status(200).json(
-      new ApiResponse(200, courses, "Quick courses retrieved successfully")
+      new ApiResponse(200, "Quick courses retrieved successfully", courses)
     );
   })
 );
@@ -466,6 +467,7 @@ router.post(
   "/submit-answers",
   questionSubmissionLimiter,
   validate(submitAnswersValidator),
+  attachStudentIfPresent,
   submitAnswers
 );
 
@@ -562,7 +564,7 @@ router.get("/help", careerPublicLimiter, (req, res) => {
   };
 
   res.status(200).json(
-    new ApiResponse(200, help, "Help documentation retrieved successfully")
+    new ApiResponse(200, "Help documentation retrieved successfully", help)
   );
 });
 

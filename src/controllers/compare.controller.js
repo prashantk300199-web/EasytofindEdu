@@ -1,4 +1,4 @@
-import { hideInstituteOfferDetails } from '../utils/instituteOffer.js';
+import {publicInstitute} from '../services/instituteFees.js';
 import mongoose from "mongoose";
 import Hostel from "../models/Hostel.js";
 import Institute from "../models/Institute.js";
@@ -120,27 +120,15 @@ export const getCompareInstitutes = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please provide between 2 and 4 valid institute IDs.");
   }
 
-  const institutes = await Institute.find({ _id: { $in: idArray }, isApproved: true, isActive: true }).lean();
+  const institutes = await Institute.find({ _id: { $in: idArray }, isApproved:true, isActive:true }).lean();
 
   if (institutes.length === 0) {
     throw new ApiError(404, "No valid institutes found for the given IDs.");
   }
 
-  const enrichedInstitutes = institutes.map(inst => {
-    return {
-      ...hideInstituteOfferDetails(inst),
-      comparisonMetrics: inst.comparisonMetrics || {
-        academicScore: 8 + Math.random(),
-        facultyScore: 9,
-        infrastructureScore: 8.5,
-        transparencyScore: 9,
-        careerOutcomesScore: 8.5,
-        overallScore: 8.8
-      }
-    };
-  });
-
-  const aiInsights = generateInstituteInsights(enrichedInstitutes);
+  const enrichedInstitutes = institutes.map(publicInstitute);
+  const withYear=enrichedInstitutes.filter(i=>i.establishedYear);
+  const aiInsights = withYear.length===enrichedInstitutes.length ? generateInstituteInsights(withYear) : [];
 
   res.status(200).json(
     new ApiResponse(200, "Comparison data generated successfully", {

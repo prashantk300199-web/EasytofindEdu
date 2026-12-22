@@ -1,4 +1,5 @@
-import { hideInstituteOfferDetails } from '../utils/instituteOffer.js';
+import {publicInstitute} from '../services/instituteFees.js';
+import FeeStructure from '../models/FeeStructure.js';
 import * as svc from '../services/institute.service.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import ApiError from '../utils/ApiError.js';
@@ -21,15 +22,16 @@ export const getPublicInstitutes = async (req, res) => {
   try {
     const { page = 1, limit = 10, sortBy = '-createdAt', ...filters } = req.query;
     const result = await svc.getPublicInstitutesService(filters, page, limit, sortBy);
-    result.data = result.data.map(hideInstituteOfferDetails);
-    return ok(res, 'Institutes fetched successfully', result);
+    return ok(res, 'Institutes fetched successfully', {...result,data:result.data.map(publicInstitute)});
   } catch (e) { return fail(res, e); }
 };
 
 export const getPublicInstituteById = async (req, res) => {
   try {
     const institute = await svc.getPublicInstituteByIdService(req.params.id);
-    return ok(res, 'Institute fetched successfully', hideInstituteOfferDetails(institute));
+    const view = publicInstitute(institute);
+    if(!view.hasFeeDetails) view.hasFeeDetails = !!await FeeStructure.exists({institute:institute._id});
+    return ok(res, 'Institute fetched successfully', view);
   } catch (e) { return fail(res, e); }
 };
 

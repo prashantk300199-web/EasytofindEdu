@@ -78,10 +78,17 @@ export const updateQuestionValidator = Joi.object({
 
 export const submitAnswersValidator = Joi.object({
   answers: Joi.object({
+    academicDetails:Joi.object({schoolName:Joi.string().max(200),board:Joi.string().max(150),passingYear:Joi.string().max(12),percentage:Joi.string().max(20)}),
+    interests:Joi.array().items(Joi.string().trim().max(150)).max(60),
+    skills:Joi.array().items(Joi.string().trim().max(150)).max(80),
+    priorities:Joi.array().items(Joi.string().trim().max(150)).max(30),
+    workStyle:Joi.string().max(150),workEnvironment:Joi.string().max(150),
+    relocation:Joi.string().max(150),budget:Joi.string().max(120),
+    hostelNeeded:Joi.string().max(90),scholarshipLoan:Joi.string().max(90),
     qualification: Joi.string()
       .required()
       .valid(...Object.values(QUALIFICATION_LEVELS)),
-    stream: Joi.string().optional().valid(...Object.values(STREAMS)),
+    stream: Joi.string().optional().valid(...Object.values(STREAMS),"pcmb","vocational"),
     relocationWilling: Joi.string()
       .optional()
       .valid(...Object.values(RELOCATION_PREFERENCE)),

@@ -818,9 +818,14 @@ export const getMyCoursesService = async (ownerId, page = 1, limit = 10, filters
 /**
  * Create a course linked to a specific institute (with ownership check).
  */
+async function requireApprovedListing(id, ownerId) {
+  const listing = await verifyInstituteOwnership(id, ownerId);
+  if (!listing.isApproved || !listing.isActive) throw new ApiError(403, 'An approved institute is required');
+}
+
 export const createOwnerCourseService = async (data, ownerId, files) => {
   // Verify the institute belongs to this owner
-  await verifyInstituteOwnership(data.institute, ownerId);
+  await requireApprovedListing(data.institute, ownerId);
 
   if (files?.image) {
     data.image = extractImageData(files.image[0]);
@@ -843,6 +848,8 @@ export const updateOwnerCourseService = async (courseId, data, ownerId, files) =
     $or: [{ createdBy: ownerId }, { institute: { $in: myInstituteIds } }]
   });
   if (!course) throw new ApiError(403, 'You do not have permission to update this course');
+  await requireApprovedListing(course.institute, ownerId);
+  data = { ...data, institute: course.institute };
 
   if (files?.image) {
     data.image = extractImageData(files.image[0]);
@@ -887,7 +894,7 @@ export const getMyBatchesService = async (ownerId, page = 1, limit = 10, filters
  * Create batch with ownership check on institute.
  */
 export const createOwnerBatchService = async (data, ownerId) => {
-  await verifyInstituteOwnership(data.institute, ownerId);
+  await requireApprovedListing(data.institute, ownerId);
   return Batch.create(data);
 };
 
@@ -895,7 +902,9 @@ export const createOwnerBatchService = async (data, ownerId) => {
  * Update batch with ownership check.
  */
 export const updateOwnerBatchService = async (batchId, data, ownerId) => {
-  await verifyResourceOwnership(Batch, batchId, ownerId);
+  const existing = await verifyResourceOwnership(Batch, batchId, ownerId);
+  await requireApprovedListing(existing.institute, ownerId);
+  data = { ...data, institute: existing.institute };
   const batch = await Batch.findByIdAndUpdate(batchId, data, { new: true, runValidators: true });
   if (!batch) throw new ApiError(404, 'Batch not found');
   return batch;
@@ -929,7 +938,7 @@ export const getMyFeeStructuresService = async (ownerId, page = 1, limit = 10, f
  * Create fee structure with ownership check.
  */
 export const createOwnerFeeStructureService = async (data, ownerId) => {
-  await verifyInstituteOwnership(data.institute, ownerId);
+  await requireApprovedListing(data.institute, ownerId);
   return FeeStructure.create(data);
 };
 
@@ -1213,7 +1222,7 @@ export const getPublicInstitutesService = async (filters = {}, page = 1, limit =
  */
 export const getPublicInstituteByIdService = async (id) => {
   const institute = await Institute.findOne({ _id: id, isApproved: true, isActive: true })
-    .populate(['location.city', 'location.area', 'location.subarea', { path: 'courses', select: 'name description mode image' }]);
+    .populate(['location.city', 'location.area', 'location.subarea', 'courses']);
   if (!institute) throw new ApiError(404, 'Institute not found or not available');
   return institute;
 };

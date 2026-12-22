@@ -37,9 +37,17 @@ export const getMyInstitutes = async (req, res) => {
   } catch (e) { return fail(res, e); }
 };
 
+// Legacy profile routes cannot change moderation or bypass the offering editors.
+function profileFields(body) {
+  const reserved = new Set(['createdBy', 'isApproved', 'isActive', 'rejectionReason', 'courseFees',
+    'courseCategories', 'courses', 'batchSchedule', 'batches', 'feeStructures']);
+  return Object.fromEntries(Object.entries(body).filter(([key]) =>
+    !key.startsWith('$') && !reserved.has(key.split('.')[0])));
+}
+
 export const createInstitute = async (req, res) => {
   try {
-    const institute = await svc.createInstituteService(req.body, req.owner._id, req.files);
+    const institute = await svc.createInstituteService(profileFields(req.body), req.owner._id, req.files);
     return ok(res, 'Institute created successfully', institute, 201);
   } catch (e) { return fail(res, e); }
 };
@@ -55,7 +63,7 @@ export const getMyInstituteById = async (req, res) => {
 export const updateMyInstitute = async (req, res) => {
   try {
     await svc.verifyInstituteOwnership(req.params.id, req.owner._id);
-    const institute = await svc.updateInstituteService(req.params.id, req.body, req.owner._id, req.files);
+    const institute = await svc.updateInstituteService(req.params.id, profileFields(req.body), req.owner._id, req.files);
     return ok(res, 'Institute updated successfully', institute);
   } catch (e) { return fail(res, e); }
 };
